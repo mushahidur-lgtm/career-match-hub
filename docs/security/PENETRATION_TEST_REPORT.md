@@ -7,7 +7,7 @@ dependency audit. Anything marked "not tested" below needs you or a later pass.
 
 ## Method
 
-1. Automated suites (Vitest, 853 tests on `security/remediation`, 979 on the PR #7 integration branch; Playwright, 11
+1. Automated suites (Vitest, 858 tests on `security/remediation`, 984 on the PR #7 integration branch; Playwright, 11
    tests in Chromium) with the database and Anthropic replaced by stand-ins at the network layer, and the SQL
    migrations run in an in-process Postgres (PGlite) that imitates Supabase's roles.
 2. A production build started with `next start` with **no** Supabase variables, probed with `curl`. That configuration is
@@ -37,7 +37,7 @@ dependency audit. Anything marked "not tested" below needs you or a later pass.
 | 17 | API error handling | **Pass.** Generic messages; logs carry only the error type and status; a scan fails the build if any code logs an error message | `security.test.ts` |
 | 18 | Security headers | **Pass, observed.** Real response from the built server: CSP (`frame-ancestors 'none'`, `object-src 'none'`, no `unsafe-eval`), HSTS two years, `nosniff`, `X-Frame-Options: DENY`, no referrer, Permissions-Policy, COOP, `noindex`; API responses `Cache-Control: no-store`. The CSP still allows inline scripts and styles (accepted risk) | `curl -I`, Playwright header test |
 | 19 | Dependency vulnerabilities | **Pass.** `npm audit` and `npm audit --omit=dev`: 0, after `cross-spawn` 7.0.6 to 7.1.2 | audit output; baseline was 1 critical (dev only) |
-| 20 | Regression tests | **Pass.** 853 and 979 tests, lint, type check, build, bundle check, 11 browser tests | see assessment |
+| 20 | Regression tests | **Pass.** 858 and 984 tests, lint, type check, build, bundle check, 11 browser tests | see assessment |
 
 ## Defects found by testing
 

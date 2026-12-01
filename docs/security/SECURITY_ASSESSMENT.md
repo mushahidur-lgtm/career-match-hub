@@ -96,8 +96,8 @@ settings can at most be FIXED BUT NOT VERIFIED.
 
 | Check | Result | Branch |
 | --- | --- | --- |
-| `npm test` (Node 26.13) | 853 passed, 44 files | `security/remediation` |
-| `npm test` | 979 passed, 1 skipped, 51 files | `integration/pr7-on-remediation` |
+| `npm test` (Node 26.13) | 858 passed, 46 files | `security/remediation` |
+| `npm test` | 984 passed, 1 skipped, 53 files | `integration/pr7-on-remediation` |
 | `npm run typecheck`, `npm run lint` | clean | both |
 | `npm run build` and `npm run check:bundle` | clean; no server secret in 27 browser files | both |
 | `npm run test:e2e` (Chromium) | 11 passed | both |
