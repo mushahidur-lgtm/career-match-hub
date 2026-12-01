@@ -116,7 +116,7 @@ The browser smoke tests start the production build with every optional key blank
 | **CI**, job *Browser smoke tests* | Pull requests, pushes to `main` | `npm ci`, installs Chromium, `npm run build`, `npm run test:e2e`. Uploads the Playwright report only if it fails |
 | **CodeQL** (`codeql.yml`) | Pull requests, pushes to `main`, weekly | Static security analysis of the TypeScript source |
 | **Dependency review** (`dependency-review.yml`) | Pull requests | Fails a pull request that adds a dependency with a known high or critical vulnerability |
-| **Deployment smoke check** (`deployment-smoke.yml`) | A successful Production deployment, or run by hand with a URL | Two plain GET requests that confirm a visitor is refused. Never sends a POST |
+| **Deployment smoke check** (`deployment-smoke.yml`) | Vercel reports a successful deployment of a commit on `main`, or run by hand with a URL. Checks the `SITE_URL` repository variable, else the production address | Two plain GET requests that confirm a visitor is refused. Never sends a POST |
 | **Morning job run** (`daily-run.yml`) | Daily schedule, by hand | Calls the protected morning-run endpoint (needs the `SITE_URL` and `CRON_SECRET` secrets) |
 
 Dependabot (`dependabot.yml`) opens weekly update pull requests for npm packages and GitHub Actions. Branch protection is a repository setting, not something these files can switch on: to require the CI checks before merging, enable it under Settings, Branches, and select **Unit tests, lint, typecheck, build** and **Browser smoke tests**. See [CONTRIBUTING.md](CONTRIBUTING.md).

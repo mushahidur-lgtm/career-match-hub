@@ -1,10 +1,13 @@
 name: Deployment smoke check
 
-# After a successful production deployment (Vercel reports it to GitHub), or when started by hand with a URL, this makes
+# When Vercel reports a successful deployment of a commit on main, or when started by hand with a URL, this makes
 # two plain GET requests and checks that the site is closed to a visitor: either Vercel's protection answers, or the app
 # loads and its private status route refuses. It never sends a POST, spends no quota and reads no secrets.
+# Vercel reports each deployment as a commit status named "Vercel"; it creates no GitHub deployment records here, so a
+# deployment_status trigger never fired. A status carries no site address, so the address is the SITE_URL repository
+# variable, or the production address below. GitHub only starts "status" workflows from the file on the default branch.
 on:
-  deployment_status:
+  status:
   workflow_dispatch:
     inputs:
       url:
@@ -16,13 +19,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: deployment-smoke-${{ github.event.deployment_status.id || github.run_id }}
+  group: deployment-smoke-${{ github.event.id || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   check:
     name: Visitor is refused
-    if: github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && github.event.deployment_status.environment == 'Production')
+    # Other commit statuses, pending deployments and preview deployments of branches are skipped.
+    if: github.event_name == 'workflow_dispatch' || (github.event.context == 'Vercel' && github.event.state == 'success' && contains(github.event.branches.*.name, github.event.repository.default_branch))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -30,10 +34,10 @@ jobs:
         env:
           # Passed as environment variables, never spliced into the script text.
           INPUT_URL: ${{ inputs.url }}
-          DEPLOYMENT_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+          PRODUCTION_URL: ${{ vars.SITE_URL || 'https://career-match-hub.vercel.app' }}
         run: |
           set -euo pipefail
-          site="${INPUT_URL:-$DEPLOYMENT_URL}"
+          site="${INPUT_URL:-$PRODUCTION_URL}"
           site="${site%/}"
           if ! printf '%s' "$site" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]+)?$'; then
             echo "::error::The address to check must be a plain https address with no path."
