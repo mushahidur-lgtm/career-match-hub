@@ -92,7 +92,7 @@ describe("every Claude call is metered", () => {
   });
 
   it("records a failed call", async () => {
-    vi.stubGlobal("fetch", ((real) => async (input: RequestInfo | URL, init?: RequestInit) => (String(input).includes("api.anthropic.com") ? json({ type: "error", error: { type: "invalid_request_error", message: "no" } }, 400) : real(input, init)))(globalThis.fetch));
+    vi.stubGlobal("fetch", ((real) => async (input: RequestInfo | URL, init?: RequestInit) => (new URL(input instanceof Request ? input.url : String(input)).hostname === "api.anthropic.com" ? json({ type: "error", error: { type: "invalid_request_error", message: "no" } }, 400) : real(input, init)))(globalThis.fetch));
     await expect(call()).rejects.toThrow();
     expect(finished).toMatchObject([{ p_id: 7, p_status: "failed" }]);
   });
