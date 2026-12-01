@@ -25,7 +25,7 @@ Built with Next.js 16 (App Router), TypeScript, Tailwind CSS 4 and the Anthropic
 
 This is a personal app with one user. Searching and every other server feature answer only the signed-in owner, and
 stay closed until sign-in is configured. Setup, the order to do it in, and the security report:
-[docs/security-hardening.md](docs/security-hardening.md).
+[docs/security-hardening.md](docs/security-hardening.md). The security policy is [SECURITY.md](SECURITY.md); the assessment, API matrix, data review, deployment guide and test report are in [docs/security](docs/security/SECURITY_ASSESSMENT.md).
 
 ## Architecture overview
 
