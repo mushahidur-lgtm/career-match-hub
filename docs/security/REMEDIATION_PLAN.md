@@ -77,7 +77,7 @@ PR #7 to be re-targeted).
 | 7 | Matching v2 stability | Compared (below). No scoring change was made, so nothing needed re-evaluating |
 | 8 | Review PR #7 | Integrated on a separate branch with both routes secured |
 | 9 | Dependencies, CI, GitHub | `cross-spawn` fixed; audit step in CI; Node 22 used everywhere; GitHub settings reviewed |
-| 10 | Automation, deployment, final validation | Workflow repaired; schedule reviewed; deployment guide; local validation. See [DEPLOYMENT_SECURITY.md](DEPLOYMENT_SECURITY.md) and [PENETRATION_TEST_REPORT.md](PENETRATION_TEST_REPORT.md) |
+| 10 | Automation, deployment, final validation | Workflow repaired and found to run hours late, so Vercel Cron added; deployment guide; local validation. See [DEPLOYMENT_SECURITY.md](DEPLOYMENT_SECURITY.md) and [PENETRATION_TEST_REPORT.md](PENETRATION_TEST_REPORT.md) |
 
 ## Decisions I made (rulings)
 
@@ -88,6 +88,7 @@ PR #7 to be re-targeted).
 | Fail closed when the usage counter cannot be reached | A broken counter must not mean unlimited spend | Paid AI stops working until migration `0003` is run (rules-based matching keeps working) |
 | Give each call site its own output cap | The shared 16,000 default was far above what any call needs | A cap set too low truncates an answer: Claude's thinking counts toward it, so drafts got 3,000 rather than 1,200 |
 | Believe `X-Forwarded-For` only on Vercel or with `TRUST_PROXY=1` | Vercel documents that it overwrites the header; elsewhere anyone can forge it | Off Vercel, all callers share one count unless `TRUST_PROXY=1` is set |
+| Add Vercel Cron and keep the GitHub workflow as a backup | GitHub started the scheduled runs 8 to 14 hours late | A second scheduler; harmless because the endpoint runs once a day, but unproven until deployed |
 | Make the morning-run workflow **fail** when not configured | A green run that did nothing hid the problem for weeks | You will get a failure email until you add the two secrets or set `MORNING_RUN=off` |
 | Merge PR #7 into a new branch, not rebase | No history rewrite | A merge commit instead of a linear history |
 | Keep Dependabot major upgrades out | You asked; also unrelated to security | They remain open |
@@ -128,7 +129,7 @@ claim improved accuracy without it. Run `npm run benchmark` (from PR #7) on a ca
 2. Vercel: set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `OWNER_USER_ID`; leave Anthropic variables
    unset unless you want AI; turn on Deployment Protection (All Deployments).
 3. Merge pull request #8 or `security/remediation` (your decision; it deploys).
-4. GitHub: add required status checks to the `main` ruleset, enable Dependabot security updates, dismiss CodeQL alerts
+4. After deploying, read the first Vercel cron log (Schedules, Cron Jobs). Then GitHub: add required status checks to the `main` ruleset, enable Dependabot security updates, dismiss CodeQL alerts
    3 and 15 with the reasons above if you agree, add `SITE_URL` and `CRON_SECRET` secrets (or set `MORNING_RUN=off`).
 5. Anthropic Console: set a monthly spend limit regardless of the app's own limits.
 6. Then, and only then, PR #7 from the integration branch.

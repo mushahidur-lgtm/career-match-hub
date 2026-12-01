@@ -14,7 +14,11 @@ const MAX_QUERIES = Math.min(30, Math.max(1, Number(process.env.DAILY_MAX_SEARCH
 /** Stop starting new searches after this long. Lower DAILY_BUDGET_SECONDS if your function time limit is shorter than 300 seconds. */
 const BUDGET_MS = Math.min(280, Math.max(5, Number(process.env.DAILY_BUDGET_SECONDS) || 200)) * 1000;
 
-export async function POST(req: Request) {
+/** Vercel Cron calls with GET and sends `Authorization: Bearer <CRON_SECRET>`; the GitHub workflow and manual runs use POST. */
+export const GET = handle;
+export const POST = handle;
+
+async function handle(req: Request) {
   // Slows down guessing of the secret. The scheduler calls three times a day.
   const limited = rateLimit(req, "cron", 10);
   if (limited) return limited;

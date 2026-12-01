@@ -69,12 +69,24 @@ Merging deploys to production, and with the new code **every server feature is c
 
 ## The morning run
 
-- **Schedule.** GitHub schedules are UTC. The workflow starts at 12:00, 13:00 and 15:00 UTC. 8:00 in Toronto is 12:00
-  UTC in summer and 13:00 UTC in winter; the endpoint runs only from 8:00 Toronto time and once per Toronto day, so the
-  start that is too early does nothing and the others are backstops (`tests/cloud.test.ts`, `tests/schedule-dst.test.ts`).
-  GitHub often starts jobs late, which is fine for the same reason.
+- **Schedule: use Vercel Cron.** GitHub's scheduler is not reliable enough for a morning job. Its own history for this
+  repository shows the runs asked for at 12:00, 13:00 and 15:00 UTC starting between about 19:30 and 05:30 UTC the same
+  or next day, 8 to 14 hours late, on every day I could see (2026-11-27 to 2026-12-01, 12 runs), and none on 2026-12-01
+  by 19:00 UTC. A morning run that happens in the evening is not a morning run, and "late is fine" was wrong. `vercel.json`
+  now asks Vercel to call the endpoint daily at 12:00 and at 13:00 UTC. 8:00 in Toronto is 12:00 UTC in summer and 13:00
+  UTC in winter; the endpoint runs only from 8:00 Toronto time and once per Toronto day, so whichever call is too early
+  does nothing (`tests/cloud.test.ts`, `tests/schedule-dst.test.ts`, `tests/cron-vercel.test.ts`). Vercel's documentation
+  (pages dated 2026-07-15 and 2026-08-11) says cron jobs are available on all plans, on Hobby run once a day within the
+  scheduled hour (so about 8:00 to 8:59 Toronto time), run only on the production deployment, send
+  `Authorization: Bearer <CRON_SECRET>` with a GET, are not retried, and may occasionally be delivered twice or missed.
+  **Not verified:** whether Deployment Protection lets Vercel's own call through (the documentation I read does not say),
+  and no cron has run, because nothing is deployed. After deploying, open the project's Schedules, Cron Jobs tab and read
+  the first invocation's log. The GitHub workflow is kept for manual runs and as a backup; if you use Vercel Cron alone,
+  set the repository variable `MORNING_RUN` to `off` so it does not report failures.
 - **Authentication.** `Authorization: Bearer <CRON_SECRET>`, compared in constant time; an unset or short secret means
-  no access, never open access. The endpoint then runs only for the one account in `OWNER_USER_ID`.
+  no access, never open access. The endpoint then runs only for the one account in `OWNER_USER_ID`. The secret also
+  authorises `{"force":true}`, which re-runs the day's searches and spends job-board quota again, so treat the secret as
+  the key to that quota.
 - **What changed.** Before, a missing `SITE_URL` or `CRON_SECRET` printed a notice and **succeeded**, so every run since
   setup showed green while doing nothing (the three most recent runs on 2026-12-01 each lasted 6 to 7 seconds and logged
   "Morning run not set up yet"). Now it **fails** with an error naming what is missing, unless the repository variable
@@ -86,7 +98,7 @@ Merging deploys to production, and with the new code **every server feature is c
   I did not run it and will not without your say-so, because it searches and spends job-board quota.
 - **Failure notifications:** GitHub emails you when a scheduled workflow fails, which is what the change relies on.
   There is no other notification channel.
-- **GitHub disables scheduled workflows after 60 days without repository activity.**
+- GitHub also disables scheduled workflows after 60 days without repository activity.
 
 ## Environments
 

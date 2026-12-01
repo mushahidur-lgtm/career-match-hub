@@ -50,12 +50,13 @@ settings can at most be FIXED BUT NOT VERIFIED.
 | 3 | Networking drafts and recruiter search sent no sign-in (defect in PR #8) | FIXED AND VERIFIED | `tests/client-calls.test.ts` failed on both files, passes after the fix |
 | 4 | Rate limits held in one server instance's memory | FIXED BUT NOT VERIFIED | PR #8's shared counter in Postgres (`take_rate_limit`), atomic via `ON CONFLICT`. Proven across simulated instances and in PGlite; not on Vercel |
 | 5 | `X-Forwarded-For` believed from anywhere | FIXED AND VERIFIED | Believed only on Vercel (which overwrites it, per Vercel's docs) or with `TRUST_PROXY=1`; `tests/abuse.test.ts` |
-| 6 | Pre-sign-in limiter is per instance | ACCEPTED RISK | Every attempt is also checked by Supabase, which has its own limits. A stolen-token flood is bounded by the shared owner limits |
+| 6 | Pre-sign-in limiter is per instance | ACCEPTED RISK (proposed, needs your confirmation) | Every attempt is also checked by Supabase, which has its own limits. A stolen-token flood is bounded by the shared owner limits |
 | 7 | No limit or record of Claude spending | FIXED AND VERIFIED | Migration `0003`, daily, monthly, per-feature, concurrency; `tests/ai-usage-database.test.ts` (PGlite), `tests/ai-usage.test.ts` |
 | 8 | Default model retired (`claude-sonnet-4-5`, 2026-11-30) | FIXED AND VERIFIED | Default is `claude-sonnet-5-5`, which Anthropic's deprecation page lists as active until at least 2027-09-28; asserted in `ai-usage.test.ts`. Web-search tool types were not exercised against the live API |
-| 9 | Output budgets of 16,000 tokens on every call | FIXED AND VERIFIED | 8,000 for analysis and insights, 10,000 interview prep, 3,000 drafts, 16,000 only for 10-job review batches; no billing figures claimed |
+| 9 | Output budgets of 16,000 tokens on every call | FIXED BUT NOT VERIFIED | Now 8,000 for analysis and insights, 10,000 interview prep, 3,000 drafts, 16,000 only for 10-job review batches. No test covers the caps, and the model's thinking counts toward them, so a cap that is too low would truncate an answer (a paid call that errors). Run one real call per AI feature after deploying |
 | 10 | Repeated identical AI request paid twice | FIXED AND VERIFIED | Identical in-flight calls share one request (per instance); `ai-usage.test.ts`. Across instances the concurrency limit applies |
 | 11 | Morning run "succeeds" without running | FIXED BUT NOT VERIFIED | Workflow now fails when `SITE_URL` or `CRON_SECRET` is missing. `gh secret list` is empty, so the run has never been configured: REQUIRES MANUAL ACTION. I did not trigger it |
+| 11b | GitHub's scheduler starts the morning run hours late | PARTIALLY FIXED | GitHub's own run history: scheduled starts for the 12:00, 13:00 and 15:00 UTC slots have been arriving between about 19:30 and 05:30 UTC, i.e. 8 to 14 hours late (mid-afternoon to evening in Toronto), so "8:00 AM" has not been true. Added Vercel Cron (`vercel.json`, daily at 12:00 and 13:00 UTC, Vercel documents Hobby jobs as starting within the scheduled hour) and a GET handler on the endpoint. Not deployed, so unproven; the GitHub workflow remains as a manual and backup trigger |
 | 12 | Cron endpoint guessable without limit | FIXED AND VERIFIED | Constant-time secret check (existing) plus 10 tries a minute per address; `abuse.test.ts` |
 | 13 | CodeQL polynomial-regex alerts 1, 2, 9 | FIXED AND VERIFIED | Fixes from PR #7 ported; adversarial test took 13.7 s before and under 2 s after (`tests/slow-regex.test.ts`). The alerts close after a push and scan |
 | 14 | CodeQL alert 3, clear-text storage in `use-persistent-state.ts` | ACCEPTED RISK | The app keeps your data in browser storage by design. Mitigation added: "Erase this device". Needs your confirmation |
@@ -66,13 +67,14 @@ settings can at most be FIXED BUT NOT VERIFIED.
 | 19 | Dependabot security updates off | REQUIRES MANUAL ACTION | Secret scanning, push protection and private vulnerability reporting are on |
 | 20 | Vercel Deployment Protection | REQUIRES MANUAL ACTION | The public smoke check shows the page is reachable by anyone |
 | 21 | Supabase sign-ups, RLS, owner row | REQUIRES MANUAL ACTION | Steps and verification SQL in `docs/security-hardening.md` and `supabase/tests/verify_access.sql` |
-| 22 | Repository is public | REQUIRES MANUAL ACTION | Your decision. I found no secrets or personal data in any ref (details below) |
+| 22 | Repository is public | REQUIRES MANUAL ACTION | Your decision. I found no credentials in any ref (details below) |
+| 22b | Your email address is on every commit in the public repository | REQUIRES MANUAL ACTION | 46 commits on `main` carry it as author, and so do the commits made here. Forward-only fix: GitHub, Settings, Emails, tick "Keep my email addresses private" and "Block command line pushes that expose my email", then `git config user.email <id>+<name>@users.noreply.github.com`. Rewriting existing history would need a force push, which I did not do and will not do without you asking |
 | 23 | Cloud copy held contact details from the resume | PARTIALLY FIXED | PR #8 removes recognised email, phone and LinkedIn text (`tests/cloud-redaction.test.ts`). Names, street addresses, cover letters, notes and saved contacts still sync in full, and the resume text itself syncs |
 | 24 | No way to erase this browser | FIXED AND VERIFIED | "Erase this device" in Settings; `abuse.test.ts` checks which keys go and that others stay |
 | 25 | CSV formula injection | FIXED AND VERIFIED | Existing `csvCell`; tests in `analysis.test.ts` and `refine.test.ts` |
-| 26 | CSP allows inline scripts and styles | ACCEPTED RISK | Next writes inline scripts; nonces would force dynamic rendering. Everything else is limited to this site and your database |
-| 27 | Session token in `localStorage` | ACCEPTED RISK | Cookie sessions are a redesign. Mitigated by the CSP and by Erase this device |
-| 28 | Two morning-run calls at once could both search | ACCEPTED RISK | Workflow `concurrency` group stops the common case; the day's result is unique per day in the database |
+| 26 | CSP allows inline scripts and styles | ACCEPTED RISK (proposed, needs your confirmation) | Next writes inline scripts; nonces would force dynamic rendering. Everything else is limited to this site and your database |
+| 27 | Session token in `localStorage` | ACCEPTED RISK (proposed, needs your confirmation) | Cookie sessions are a redesign. Mitigated by the CSP and by Erase this device |
+| 28 | Two morning-run calls at once could both search | ACCEPTED RISK (proposed, needs your confirmation) | Workflow `concurrency` group stops the common case; the day's result is unique per day in the database |
 | 29 | Two new routes in PR #7 had no owner check on one of them | FIXED AND VERIFIED | `job-assessment` had none, `job-check` used sign-in but not the shared limit. Both now use the same guard, are in the all-routes test and the 400/413 matrix (integration branch) |
 | 30 | Dependabot major upgrades (TypeScript 7, ESLint 10, `@types/node` 26) | NOT FIXED, deliberately | Kept separate from security work, as asked. PR #11 (CodeQL action 4) and #10 (minor and patch) are the safe ones to take first |
 
@@ -81,7 +83,9 @@ settings can at most be FIXED BUT NOT VERIFIED.
 - **Secrets and personal data in history.** I scanned every ref, including the stash and backup branch, for Anthropic,
   Supabase, GitHub and private-key patterns: none. The only personal address in history is the commit author address.
   `prompt/` (46 files, the original build prompts) and `.claude/launch.json` are untracked and now ignored. The wiki
-  branch `docs/project-wiki` holds a generic prompt library, not those files, and contains no credentials.
+  branch `docs/project-wiki` holds a generic prompt library: none of its 15 prompt files has the same content as a
+  local one (compared by hash), and a sample of 13 local prompt files found one long line that also appears in
+  `src/app/page.tsx` (an on-screen message the prompt quoted), nothing else. The sample was not exhaustive.
 - **Service-role key.** Read in one `server-only` file (`src/lib/cloud/admin.ts`), used only by the morning run, and CI
   fails the build if any server secret appears in browser files (`scripts/check-bundle.mjs`, ran: 27 files, none).
 - **Row-level security.** Restrictive owner-only policies on both tables, no table privileges for visitors, a private
