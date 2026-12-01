@@ -2,6 +2,7 @@
 
 import { RefreshCw, Search, UserCheck, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { apiFetch } from "@/lib/api-fetch";
 import { contactsFromPosting } from "@/lib/contacts/extract";
 import { diagnoseNoResult } from "@/lib/contacts/diagnostics";
 import { researchLinks, type ResearchGroup } from "@/lib/contacts/links";
@@ -114,7 +115,7 @@ export function RecruiterPanel({ job }: { job: Job }) {
       const token = await api.getToken();
       const known = [...(find?.candidates ?? []), ...saved].map((c) => c.name);
       const pass = mode === "more" ? (find?.passes ?? 1) + 1 : 1;
-      const res = await fetch("/api/find-recruiter", {
+      const res = await apiFetch("/api/find-recruiter", {
         method: "POST",
         signal: controller.current.signal,
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },

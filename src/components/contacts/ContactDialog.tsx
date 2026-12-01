@@ -2,6 +2,7 @@
 
 import { Check, Copy, Mail, Sparkles, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { apiFetch } from "@/lib/api-fetch";
 import { todayLocal } from "@/lib/applications";
 import { jobKey } from "@/lib/backup";
 import { DRAFT_LABELS, buildDraft, suggestApproach, type Draft, type DraftKind } from "@/lib/contacts/drafts";
@@ -347,7 +348,7 @@ function Assistant({ contact: c }: { contact: Contact }) {
     setNote(null);
     try {
       const token = await api.getToken();
-      const res = await fetch("/api/networking-draft", {
+      const res = await apiFetch("/api/networking-draft", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ kind, contact: { name: c.name, title: c.title, company: c.company, activities: c.activities }, job: djob, profile: api.profile, resumeText: api.resumeText, appliedAt }),
