@@ -86,7 +86,7 @@ const OWN_SECRET = ["cron/daily"];
 describe("every API route refuses visitors", () => {
   it("covers the routes this app has", () => {
     // A new route must pass the checks below; this list only makes a removed or added one visible in review.
-    expect(routes).toEqual(["ai-usage", "analyze-resume", "cron/daily", "find-recruiter", "interview-prep", "job-insights", "networking-draft", "search-jobs", "status"]);
+    expect(routes).toEqual(["ai-usage", "analyze-resume", "cron/daily", "find-recruiter", "interview-prep", "job-assessment", "job-check", "job-insights", "networking-draft", "search-jobs", "status"]);
   });
 
   it.each(routes)("%s answers 401 without a sign-in, and reads and calls nothing", async (route) => {
