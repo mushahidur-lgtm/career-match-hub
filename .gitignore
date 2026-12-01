@@ -52,3 +52,7 @@ next-env.d.ts
 
 # knowledge-graph output
 /graphify-out/
+
+# Benchmark runs on your own backup: contains resume details
+/benchmark-output/
+career-match-hub-backup-*.json

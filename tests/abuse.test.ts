@@ -32,6 +32,8 @@ describe("every private POST route checks what it is sent", () => {
     ["analyze-resume", 300_000],
     ["find-recruiter", 64_000],
     ["interview-prep", 600_000],
+    ["job-assessment", 600_000],
+    ["job-check", 300_000],
     ["job-insights", 600_000],
     ["networking-draft", 800_000],
     ["search-jobs", 600_000],
