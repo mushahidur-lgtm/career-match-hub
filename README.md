@@ -25,7 +25,7 @@ Built with Next.js 16 (App Router), TypeScript, Tailwind CSS 4 and the Anthropic
 
 This is a personal app with one user. Searching and every other server feature answer only the signed-in owner, and
 stay closed until sign-in is configured. Setup, the order to do it in, and the security report:
-[docs/security-hardening.md](docs/security-hardening.md).
+[docs/security-hardening.md](docs/security-hardening.md). The security policy is [SECURITY.md](SECURITY.md); the assessment, API matrix, data review, deployment guide and test report are in [docs/security](docs/security/SECURITY_ASSESSMENT.md).
 
 ## Architecture overview
 
@@ -145,7 +145,9 @@ If a live provider fails (bad key, rate limit, outage) the app tries the next on
 
 ### The Claude model
 
-The app uses `claude-sonnet-4-5` by default, as specified. **Anthropic retires that model on 2026-11-30.** When the API reports it as gone, the app switches to `claude-sonnet-5-5` on its own and keeps using it until the server restarts. To skip the failed first call, set `ANTHROPIC_MODEL=claude-sonnet-5-5` in your environment.
+The app uses `claude-sonnet-5-5` by default; Anthropic retired the earlier default, `claude-sonnet-4-5`, on 2026-11-30. `ANTHROPIC_MODEL` overrides it, and if the model named there has been retired the app uses the default instead. Remove an old `ANTHROPIC_MODEL` value from your environment.
+
+**Limits.** Every Claude call is counted in your database before it is made (migration `0003_ai_usage.sql`): by default 50 a day, 600 a month, 10 recruiter web lookups a day and 4 at once (`AI_DAILY_LIMIT`, `AI_MONTHLY_LIMIT`, `AI_DAILY_RECRUITER_LOOKUPS`, `AI_MAX_CONCURRENT`). If they cannot be checked, Claude is not called. **Settings, Claude usage** shows what was used, with an estimate from list prices. These limit the number of calls, not dollars, so also set a monthly spend limit in the Anthropic Console.
 
 Resume analysis makes one structured-output request per click. A search review sends your resume with the top 20 rule-ranked jobs in batches of 10, so at most 2 requests per search; results are cached in server memory for an hour, keyed by a hash. Set `AI_SHORTLIST` to review fewer (0 switches it off).
 
@@ -199,7 +201,7 @@ A free [Supabase](https://supabase.com) project provides sign-in, which this app
 
 - **Sync.** After you sign in and turn it on, your resume text and profile (with email addresses, phone numbers and LinkedIn addresses removed), applications, notes, interviews, search history and preferences are copied to a private table in your own Supabase project, and kept in step between devices. Row-level security means only your signed-in account can read or change them.
 - **It never overwrites what it has not seen.** Every save names the version it started from. If another device saved in the meantime, the two are combined instead (applications and resumes by identity, history by id; the newer copy of an application wins) and a copy of this device's data is kept first under `cmh:backup:pre-sync`. A change made on one device is carried to the other only when the other has not changed; deletions are not carried over by a combine. If the cloud copy disappears, nothing is re-uploaded until you say so.
-- **Morning run.** A scheduled GitHub job calls `/api/cron/daily`. From 8:00 AM Toronto time, once a day, it searches each primary role in two of your cities, rotated so all of them are covered (up to 12 job-board calls, set with `DAILY_MAX_SEARCHES`; the Greater Toronto Area and Toronto are one search, because the job board treats them the same; each call returns at most 50 jobs), scores them with your selected resume by the rules (no Claude calls, no AI cost), and stores the result. Your browser picks it up the next time you open the app, adds it to your search history and shows it on the Overview. Sample data is never used, and a search that failed is not recorded.
+- **Morning run.** Vercel Cron (`vercel.json`, daily at 12:00 and 13:00 UTC, so 8:00 Toronto time in both seasons) calls `/api/cron/daily`; the GitHub workflow can do the same by hand or as a backup, but GitHub's own schedule has been starting hours late. From 8:00 AM Toronto time, once a day, it searches each primary role in two of your cities, rotated so all of them are covered (up to 12 job-board calls, set with `DAILY_MAX_SEARCHES`; the Greater Toronto Area and Toronto are one search, because the job board treats them the same; each call returns at most 50 jobs), scores them with your selected resume by the rules (no Claude calls, no AI cost), and stores the result. Your browser picks it up the next time you open the app, adds it to your search history and shows it on the Overview. Sample data is never used, and a search that failed is not recorded.
 - **No email or push notifications yet.** Those need another service (some are paid), so the results appear in the app only.
 
 **Cost.** Supabase's free plan covers one person's use. Supabase pauses free projects after a period of inactivity (check their current terms); daily activity from the morning run should keep yours awake, but I have not verified that. GitHub Actions is free for this use. The job-board quota is the real limit: Adzuna does not publish its free-tier number in the places I could check, and one unofficial source says about 1,000 calls a month. 12 calls a day is about 360 a month. Check your own plan on the job board's dashboard and lower `DAILY_MAX_SEARCHES` if needed.

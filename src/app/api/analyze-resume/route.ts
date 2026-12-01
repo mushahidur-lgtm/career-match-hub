@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { aiMeter } from "@/lib/ai/usage";
 import { callStructured, describeAiError, isAiConfigured } from "@/lib/anthropic";
 import { guard } from "@/lib/cloud/guard";
 import { logFailure } from "@/lib/log";
@@ -82,7 +83,8 @@ export async function POST(req: Request) {
       schema: ProfileSchema,
       system: SYSTEM,
       user: `<resume>\n${resume}\n</resume>`,
-      maxTokens: 16000,
+      maxTokens: 8000,
+      meter: aiMeter(req, "analyze-resume"),
     });
     // Anything Claude lists that the resume text does not contain is dropped here.
     const profile = buildProfileFromAi(data, resume, fallback, model);

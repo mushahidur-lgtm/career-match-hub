@@ -237,3 +237,14 @@ export function hasSnapshots(s: StorageLike): boolean {
   for (let i = 0; i < s.length; i++) if (s.key(i)?.startsWith(SNAPSHOT_PREFIX)) return true;
   return false;
 }
+
+/** Removes everything this app and its sign-in keep in this browser: resumes, applications, copies and the session. */
+export function eraseDevice(s: StorageLike): number {
+  const keys: string[] = [];
+  for (let i = 0; i < s.length; i++) {
+    const k = s.key(i);
+    if (k?.startsWith("cmh:") || /^sb-.+-auth-token/.test(k ?? "")) keys.push(k!);
+  }
+  for (const k of keys) s.removeItem(k);
+  return keys.length;
+}

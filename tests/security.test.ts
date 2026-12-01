@@ -10,6 +10,7 @@ import { DEFAULT_FILTERS } from "@/types/job";
 // The real sign-in and limit code, with the database replaced at the network.
 vi.unmock("@/lib/cloud/auth");
 vi.unmock("@/lib/cloud/shared-limit");
+vi.unmock("@/lib/ai/usage");
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
 const STRANGER = "22222222-2222-4222-8222-222222222222";
@@ -85,7 +86,7 @@ const OWN_SECRET = ["cron/daily"];
 describe("every API route refuses visitors", () => {
   it("covers the routes this app has", () => {
     // A new route must pass the checks below; this list only makes a removed or added one visible in review.
-    expect(routes).toEqual(["analyze-resume", "cron/daily", "find-recruiter", "interview-prep", "job-insights", "networking-draft", "search-jobs", "status"]);
+    expect(routes).toEqual(["ai-usage", "analyze-resume", "cron/daily", "find-recruiter", "interview-prep", "job-insights", "networking-draft", "search-jobs", "status"]);
   });
 
   it.each(routes)("%s answers 401 without a sign-in, and reads and calls nothing", async (route) => {

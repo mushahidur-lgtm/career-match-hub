@@ -45,3 +45,10 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /blob-report/
+
+# private working material: never published
+/prompt/
+/.claude/
+
+# knowledge-graph output
+/graphify-out/

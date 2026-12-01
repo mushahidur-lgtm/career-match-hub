@@ -9,9 +9,17 @@ const hits = new Map<string, number[]>();
  * casual abuse of your API keys. For a hard limit on a public deployment, add a
  * Vercel Firewall rule (see README).
  */
+/**
+ * Vercel overwrites X-Forwarded-For with the address it saw, so it can be believed there. Anywhere else a caller can
+ * write anything into it, so every caller shares one count unless TRUST_PROXY=1 says a proxy in front sets it.
+ */
+function clientAddress(req: Request): string {
+  const trusted = Boolean(process.env.VERCEL) || process.env.TRUST_PROXY === "1";
+  return (trusted && req.headers.get("x-forwarded-for")?.split(",")[0].trim()) || "direct";
+}
+
 export function rateLimit(req: Request, route: string, max: number, windowMs = 60_000): NextResponse<ApiError> | null {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
-  const key = `${route}:${ip}`;
+  const key = `${route}:${clientAddress(req)}`;
   const now = Date.now();
   const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
   if (recent.length >= max) {

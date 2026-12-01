@@ -578,3 +578,23 @@ export interface IntelStore {
   history: SearchRecord[];
   seen: SeenJob[];
 }
+
+export interface AiPeriodUsage {
+  requests: number;
+  failed: number;
+  inputTokens: number;
+  outputTokens: number;
+  webSearches: number;
+  /** From list prices; an estimate, not a bill. */
+  estimatedUsd: number;
+  /** Requests on a model whose price is not known, so not in the estimate. */
+  unpricedRequests: number;
+  byFeature: { feature: string; requests: number }[];
+}
+
+export interface AiUsageResponse {
+  limits: { daily: number; monthly: number; recruiterLookupsDaily: number; concurrent: number };
+  today: AiPeriodUsage;
+  month: AiPeriodUsage;
+  pricesAsOf: string;
+}

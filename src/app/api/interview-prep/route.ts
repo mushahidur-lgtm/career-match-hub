@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { aiMeter, aiStatus } from "@/lib/ai/usage";
 import { callStructured, describeAiError, isAiConfigured } from "@/lib/anthropic";
 import { profileSkills } from "@/lib/heuristics";
 import { verifyPrep } from "@/lib/interview-prep";
@@ -78,10 +79,10 @@ export async function POST(req: Request) {
   ].join("\n");
 
   try {
-    const { data } = await callStructured({ schema: PrepSchema, system: SYSTEM, user, maxTokens: 16000 });
+    const { data } = await callStructured({ schema: PrepSchema, system: SYSTEM, user, maxTokens: 10000, meter: aiMeter(req, "interview-prep") });
     return NextResponse.json({ prep: verifyPrep(data, resumeText) });
   } catch (err) {
     logFailure("interview-prep", err);
-    return badRequest(describeAiError(err), 502);
+    return badRequest(describeAiError(err), aiStatus(err));
   }
 }

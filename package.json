@@ -42,6 +42,6 @@
   },
   "description": "Match your resume to live job postings and track your applications.",
   "engines": {
-    "node": ">=20.16.0"
+    "node": ">=22.12.0"
   }
 }
