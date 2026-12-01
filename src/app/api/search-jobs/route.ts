@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { reviewJobs } from "@/lib/ai/career-fit";
+import { aiMeter } from "@/lib/ai/usage";
 import { isAiConfigured } from "@/lib/anthropic";
 import { scoreJob } from "@/lib/matching/engine";
 import { applyFilters } from "@/lib/providers/common";
@@ -74,7 +75,7 @@ export async function POST(req: Request) {
     const shortlist = ranked.slice(0, shortlistSize());
     ai = { status: isAiConfigured() ? "skipped" : "unavailable", shortlisted: 0, reviewed: 0, calls: 0, cached: 0, model: null };
     if (isAiConfigured() && shortlist.length) {
-      const outcome = await reviewJobs(shortlist, input);
+      const outcome = await reviewJobs(shortlist, input, aiMeter(req, "career-fit"));
       ranked = ranked.map((job) => {
         const assessment = outcome.assessments.get(job.id);
         if (assessment) return { ...job, match: scoreJob(job, input, assessment) };

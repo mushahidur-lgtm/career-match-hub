@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { aiMeter } from "@/lib/ai/usage";
 import { callStructured, describeAiError, isAiConfigured } from "@/lib/anthropic";
 import { guard } from "@/lib/cloud/guard";
 import { CONNECTION_NOTE_LIMIT, DRAFT_LABELS, YOUR_NAME, draftIsSafe, sharedSkills, type DraftKind } from "@/lib/contacts/drafts";
@@ -72,7 +73,9 @@ export async function POST(req: Request) {
         `RECORDED CONTACT:\n${recorded}`,
         `APPLIED: ${appliedAt ? `yes, on ${appliedAt}` : "no, not recorded"}`,
       ].join("\n\n"),
-      maxTokens: 1200,
+      // Thinking counts against this too, so it is higher than the draft itself needs.
+      maxTokens: 3000,
+      meter: aiMeter(req, "networking-draft"),
     });
 
     const body = data.body.trim();

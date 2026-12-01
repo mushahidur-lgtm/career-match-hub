@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import type { AiMeter } from "@/lib/ai/usage";
 import { activeModel, callStructured, describeAiError } from "@/lib/anthropic";
 import { buildCandidateIntelligence } from "@/lib/candidate/profile";
 import { forPrompt } from "@/lib/jobs/sanitize";
@@ -134,7 +135,7 @@ function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-export async function reviewJobs(jobs: Job[], input: MatchInput, now: () => number = Date.now): Promise<ReviewOutcome> {
+export async function reviewJobs(jobs: Job[], input: MatchInput, meter: AiMeter, now: () => number = Date.now): Promise<ReviewOutcome> {
   const resume = forPrompt((input.resumeText?.trim() || input.profile.summary).slice(0, RESUME_CHARS));
   const candidate = candidateBlock(input);
   const candidateKey = hash([PROMPT_VERSION, activeModel(), candidate, resume]);
@@ -177,6 +178,7 @@ export async function reviewJobs(jobs: Job[], input: MatchInput, now: () => numb
             system: SYSTEM,
             user: `<candidate>${JSON.stringify(candidate)}</candidate>\n<resume>\n${resume}\n</resume>\n<jobs>\n${JSON.stringify(batch.map((b, i) => jobBlock(b.job, i)))}\n</jobs>`,
             maxTokens: 16000,
+            meter,
           }),
           remaining,
         );

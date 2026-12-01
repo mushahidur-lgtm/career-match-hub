@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AiLimitError, aiMeter, RECRUITER_FEATURE, reserveAi, type FinishCall } from "@/lib/ai/usage";
 import { authenticate, takeLimit } from "@/lib/cloud/guard";
 import { describeToolError, searchWeb, webSearchEnabled } from "@/lib/contacts/web-search";
 import { verifyCandidates } from "@/lib/contacts/verify";
@@ -87,6 +88,15 @@ export async function POST(req: Request) {
   if (recent.length >= HOURLY_MAX) return badRequest("This site has reached its hourly limit for recruiter searches. Try again later.", 429);
   recent.push(now);
 
+  // Counted before the stream starts, so a refusal is an ordinary error response.
+  let finish: FinishCall;
+  try {
+    finish = await reserveAi(aiMeter(req, RECRUITER_FEATURE));
+  } catch (err) {
+    if (err instanceof AiLimitError) return badRequest(err.message, err.status);
+    throw err;
+  }
+
   let host: string | null = null;
   try {
     host = job.applyUrl ? new URL(job.applyUrl).hostname : null;
@@ -113,6 +123,7 @@ export async function POST(req: Request) {
           (message) => send({ type: "progress", message }),
           req.signal,
         );
+        await finish(result.ok, result.ok ? { model: result.model, inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens, searches: result.usage.searches, fetches: result.usage.fetches } : { model: null });
         if (!result.ok) {
           send({ type: "error", error: result.message });
           return;
@@ -142,6 +153,8 @@ export async function POST(req: Request) {
         });
       } catch (err) {
         logFailure("find-recruiter stream", err);
+        // Does nothing if the call was already recorded.
+        await finish(false, { model: null });
         send({ type: "error", error: "The search failed. Nothing was saved. Try again." });
       } finally {
         try {

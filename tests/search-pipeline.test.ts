@@ -143,7 +143,7 @@ describe("AI stage", () => {
   it("stops, and reports it, once the overall deadline has passed", async () => {
     let calls = 0;
     const clock = () => (calls++ === 0 ? 0 : 200_000);
-    const outcome = await reviewJobs([makeJob()], { profile: CANDIDATE, resumeText: CANDIDATE_RESUME }, clock);
+    const outcome = await reviewJobs([makeJob()], { profile: CANDIDATE, resumeText: CANDIDATE_RESUME }, { feature: "career-fit", token: "a.b.c" }, clock);
     expect(outcome).toMatchObject({ status: "failed", calls: 0, error: "Claude took too long." });
     expect(callStructured).not.toHaveBeenCalled();
   });

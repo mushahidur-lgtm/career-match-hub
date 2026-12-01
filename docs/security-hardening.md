@@ -11,7 +11,7 @@ Vercel protection, then the checks.
 ### 1. Supabase (free plan)
 
 1. Create a project at supabase.com, or use yours.
-2. **SQL Editor:** run `supabase/migrations/0001_init.sql`, then `supabase/migrations/0002_owner_only.sql`.
+2. **SQL Editor:** run `supabase/migrations/0001_init.sql`, then `supabase/migrations/0002_owner_only.sql`, then `supabase/migrations/0003_ai_usage.sql` (needed only for the paid Claude features, which stay off without it).
 3. **Authentication, Users, Add user:** your email and a long, unique password.
 4. **Authentication, sign-in / providers settings:** turn **off** "Allow new users to sign up" and anonymous sign-ins.
    Turn off any provider you do not use.

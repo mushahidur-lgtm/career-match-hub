@@ -145,7 +145,9 @@ If a live provider fails (bad key, rate limit, outage) the app tries the next on
 
 ### The Claude model
 
-The app uses `claude-sonnet-4-5` by default, as specified. **Anthropic retires that model on 2026-11-30.** When the API reports it as gone, the app switches to `claude-sonnet-5-5` on its own and keeps using it until the server restarts. To skip the failed first call, set `ANTHROPIC_MODEL=claude-sonnet-5-5` in your environment.
+The app uses `claude-sonnet-5-5` by default; Anthropic retired the earlier default, `claude-sonnet-4-5`, on 2026-11-30. `ANTHROPIC_MODEL` overrides it, and if the model named there has been retired the app uses the default instead. Remove an old `ANTHROPIC_MODEL` value from your environment.
+
+**Limits.** Every Claude call is counted in your database before it is made (migration `0003_ai_usage.sql`): by default 50 a day, 600 a month, 10 recruiter web lookups a day and 4 at once (`AI_DAILY_LIMIT`, `AI_MONTHLY_LIMIT`, `AI_DAILY_RECRUITER_LOOKUPS`, `AI_MAX_CONCURRENT`). If they cannot be checked, Claude is not called. **Settings, Claude usage** shows what was used, with an estimate from list prices. These limit the number of calls, not dollars, so also set a monthly spend limit in the Anthropic Console.
 
 Resume analysis makes one structured-output request per click. A search review sends your resume with the top 20 rule-ranked jobs in batches of 10, so at most 2 requests per search; results are cached in server memory for an hour, keyed by a hash. Set `AI_SHORTLIST` to review fewer (0 switches it off).
 

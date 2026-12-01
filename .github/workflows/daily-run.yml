@@ -19,6 +19,11 @@ on:
 
 permissions: {}
 
+# Two scheduled starts close together must not both search.
+concurrency:
+  group: morning-run
+  cancel-in-progress: false
+
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -31,17 +36,28 @@ jobs:
           # Needed only when Vercel Deployment Protection covers production (see docs/security-hardening.md).
           PROTECTION_BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           FORCE: ${{ inputs.force }}
+          # Set the repository variable MORNING_RUN=off if you do not want the morning run at all.
+          MORNING_RUN: ${{ vars.MORNING_RUN }}
         run: |
           set -euo pipefail
-          if [ -z "${SITE_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
-            echo "::notice::Morning run not set up yet: add the SITE_URL and CRON_SECRET repository secrets (see the README)."
+          if [ "${MORNING_RUN:-}" = "off" ]; then
+            echo "::notice::The morning run is switched off (repository variable MORNING_RUN=off). Nothing was run."
             exit 0
           fi
+          # A run that cannot happen fails, so it is never mistaken for one that did.
+          if [ -z "${SITE_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+            echo "::error::Nothing was run: add the SITE_URL and CRON_SECRET repository secrets, or set the repository variable MORNING_RUN=off (docs/security/DEPLOYMENT_SECURITY.md)."
+            exit 1
+          fi
+          case "$SITE_URL" in
+            https://*) ;;
+            *) echo "::error::SITE_URL must start with https://, so the secret is not sent in the clear."; exit 1 ;;
+          esac
           body='{}'
           if [ "${FORCE:-}" = "true" ]; then body='{"force":true}'; fi
           bypass=()
           if [ -n "${PROTECTION_BYPASS:-}" ]; then bypass=(-H "x-vercel-protection-bypass: ${PROTECTION_BYPASS}"); fi
-          code=$(curl -sS -o response.json -w "%{http_code}" --max-time 330 -X POST "${SITE_URL%/}/api/cron/daily" ${bypass[@]+"${bypass[@]}"} \
+          code=$(curl -sS --retry 1 --retry-delay 30 --retry-connrefused -o response.json -w "%{http_code}" --max-time 330 -X POST "${SITE_URL%/}/api/cron/daily" ${bypass[@]+"${bypass[@]}"} \
             -H "Authorization: Bearer ${CRON_SECRET}" -H "Content-Type: application/json" -d "$body")
           echo "HTTP $code"
           cat response.json

@@ -1,11 +1,14 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
+import { AiLimitError, reserveAi, type AiMeter, type CallUsage } from "@/lib/ai/usage";
 
-export const DEFAULT_MODEL = "claude-sonnet-4-5";
-/** Used once the configured model has been retired. Sonnet 4.5 retires on 2026-11-30. */
-export const FALLBACK_MODEL = "claude-sonnet-5-5";
+/** Sonnet 4.5, the previous default, was retired on 2026-11-30. */
+export const DEFAULT_MODEL = "claude-sonnet-5-5";
+/** Used when the model named in ANTHROPIC_MODEL has been retired. */
+export const FALLBACK_MODEL = DEFAULT_MODEL;
 
 let retiredModel: string | null = null;
 
@@ -60,24 +63,53 @@ interface StructuredCall<S extends z.ZodType> {
   system: string;
   user: string;
   maxTokens?: number;
+  /** Who is calling and for what, so the call is counted against the limits before it is made. */
+  meter: AiMeter;
 }
 
-export async function callStructured<S extends z.ZodType>(
+/** Calls running now, so a double click or a repeated request is paid for once (per server instance). */
+const running = new Map<string, Promise<{ data: unknown; model: string }>>();
+
+export function callStructured<S extends z.ZodType>(
   call: StructuredCall<S>,
 ): Promise<{ data: z.infer<S>; model: string }> {
+  const key = createHash("sha256").update(JSON.stringify([call.meter.feature, call.system, call.user])).digest("hex");
+  let work = running.get(key);
+  if (!work) {
+    work = metered(call).finally(() => running.delete(key));
+    running.set(key, work);
+  }
+  return work as Promise<{ data: z.infer<S>; model: string }>;
+}
+
+async function metered<S extends z.ZodType>(call: StructuredCall<S>): Promise<{ data: z.infer<S>; model: string }> {
+  const finish = await reserveAi(call.meter);
+  const usage: CallUsage = { model: null };
+  let ok = false;
+  try {
+    const result = await withRetiredFallback(call, usage);
+    ok = true;
+    return result;
+  } finally {
+    await finish(ok, usage);
+  }
+}
+
+async function withRetiredFallback<S extends z.ZodType>(call: StructuredCall<S>, usage: CallUsage) {
   const model = activeModel();
   try {
-    return await run(model, call);
+    return await run(model, call, usage);
   } catch (err) {
     if (err instanceof Anthropic.NotFoundError && model !== FALLBACK_MODEL) {
       retiredModel = model;
-      return run(FALLBACK_MODEL, call);
+      return run(FALLBACK_MODEL, call, usage);
     }
     throw err;
   }
 }
 
-async function run<S extends z.ZodType>(model: string, { schema, system, user, maxTokens = 16000 }: StructuredCall<S>) {
+async function run<S extends z.ZodType>(model: string, { schema, system, user, maxTokens = 8000 }: StructuredCall<S>, usage: CallUsage) {
+  usage.model = model;
   const message = await getClient().messages.parse({
     model,
     max_tokens: maxTokens,
@@ -88,6 +120,9 @@ async function run<S extends z.ZodType>(model: string, { schema, system, user, m
       ...(supportsEffort(model) ? { effort: "low" as const } : {}),
     },
   });
+  usage.model = message.model;
+  usage.inputTokens = message.usage.input_tokens;
+  usage.outputTokens = message.usage.output_tokens;
   if (message.stop_reason === "refusal") throw new Error("Claude declined this request.");
   if (message.stop_reason === "max_tokens") throw new Error("Claude's answer was cut off.");
   if (!message.parsed_output) throw new Error("Claude returned an unreadable answer.");
@@ -96,6 +131,7 @@ async function run<S extends z.ZodType>(model: string, { schema, system, user, m
 
 /** A message that is safe and useful to show in the UI. */
 export function describeAiError(err: unknown): string {
+  if (err instanceof AiLimitError) return err.message;
   if (err instanceof Anthropic.AuthenticationError) return "The Anthropic API key was rejected. Check ANTHROPIC_API_KEY.";
   if (err instanceof Anthropic.PermissionDeniedError) return "This Anthropic API key cannot use the configured model.";
   if (err instanceof Anthropic.RateLimitError) return "The Anthropic rate limit was reached. Try again in a minute.";

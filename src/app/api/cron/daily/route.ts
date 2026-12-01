@@ -2,6 +2,7 @@ import { adminClient, ownerStore, supabaseStore } from "@/lib/cloud/admin";
 import { authConfig } from "@/lib/cloud/auth";
 import { handleDaily } from "@/lib/cloud/daily-handler";
 import { runDaily } from "@/lib/cloud/daily-run";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 /** Vercel's Hobby plan allows up to 300 seconds. The run stops starting new searches well before that. */
@@ -14,6 +15,9 @@ const MAX_QUERIES = Math.min(30, Math.max(1, Number(process.env.DAILY_MAX_SEARCH
 const BUDGET_MS = Math.min(280, Math.max(5, Number(process.env.DAILY_BUDGET_SECONDS) || 200)) * 1000;
 
 export async function POST(req: Request) {
+  // Slows down guessing of the secret. The scheduler calls three times a day.
+  const limited = rateLimit(req, "cron", 10);
+  if (limited) return limited;
   const sb = adminClient();
   const owner = authConfig()?.ownerId;
   return handleDaily(req, {

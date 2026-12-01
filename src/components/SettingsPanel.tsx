@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Download, HardDriveDownload, Save, Upload } from "lucide-react";
 import { buildBackup, parseBackup, type AppData } from "@/lib/backup";
-import { clearSnapshots, hasSnapshots } from "@/lib/storage";
+import { clearSnapshots, eraseDevice, hasSnapshots } from "@/lib/storage";
 import { normalizeWeights } from "@/lib/matching/engine";
 import {
   DEFAULT_MATCH_WEIGHTS,
@@ -13,6 +13,7 @@ import {
   type MatchComponentKey,
   type SearchPreferences,
 } from "@/types/job";
+import { AiUsageCard } from "./AiUsageCard";
 import { EligibilityFields, draftFacts, readFacts } from "./EligibilityFields";
 import { Notice, inputClass, primaryButton, secondaryButton } from "./ui";
 
@@ -46,6 +47,7 @@ export function SettingsPanel({ data, recovered, onSavePreferences, onImport, ac
   const fileInput = useRef<HTMLInputElement>(null);
   const [snapshots, setSnapshots] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmErase, setConfirmErase] = useState(false);
 
   useEffect(() => {
     try {
@@ -85,6 +87,16 @@ export function SettingsPanel({ data, recovered, onSavePreferences, onImport, ac
     }
     setSnapshots(false);
     setConfirmClear(false);
+  }
+
+  function erase() {
+    try {
+      eraseDevice(window.localStorage);
+    } catch {
+      /* storage unavailable */
+    }
+    // A reload drops what is held in memory, so nothing writes it back.
+    window.location.reload();
   }
 
   function save(e: FormEvent) {
@@ -183,6 +195,7 @@ export function SettingsPanel({ data, recovered, onSavePreferences, onImport, ac
 
       <div className="space-y-8">
       {account}
+      <AiUsageCard />
       <section aria-labelledby="data-heading" className="space-y-4">
         <div>
           <h2 id="data-heading" className="font-display text-xl font-semibold">
@@ -247,6 +260,27 @@ export function SettingsPanel({ data, recovered, onSavePreferences, onImport, ac
             )}
           </div>
         )}
+        <div className="rounded-xl border border-line p-4 text-sm">
+          <p className="font-medium">Erase this device</p>
+          <p className="mt-1 max-w-prose text-muted">
+            Removes your resumes, applications, contacts, history and sign-in from this browser. The cloud copy is not touched: delete it first, under Cloud sync, if you want that gone too. Export a backup if you may want any of it back.
+          </p>
+          {confirmErase ? (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <span>Erase everything in this browser? This cannot be undone.</span>
+              <button type="button" className="font-semibold text-danger underline" onClick={erase}>
+                Erase everything
+              </button>
+              <button type="button" className="text-muted underline" onClick={() => setConfirmErase(false)}>
+                Keep it
+              </button>
+            </div>
+          ) : (
+            <button type="button" className={`${secondaryButton} mt-3`} onClick={() => setConfirmErase(true)}>
+              Erase this device
+            </button>
+          )}
+        </div>
         {importError && <Notice tone="error">{importError}</Notice>}
         {done && <Notice tone="info">{done}</Notice>}
         {pending && (
